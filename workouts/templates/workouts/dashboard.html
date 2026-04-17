@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | Fitness Tracker{% endblock %}
+
+{% block content %}
+<section class="mb-4">
+    <div class="glass-card p-4 p-lg-5">
+        <div class="d-lg-flex justify-content-between align-items-center gap-4">
+            <div>
+                <p class="text-uppercase text-muted small fw-semibold mb-2">Your fitness space</p>
+                <h1 class="display-6 fw-bold mb-2">Welcome, {{ user.username }}</h1>
+                <p class="mb-0 text-muted">Track workouts, watch your calorie burn, and keep your routine visible.</p>
+            </div>
+            <div class="mt-3 mt-lg-0">
+                <a class="btn btn-dark btn-lg" href="{% url 'add_workout' %}">Log a workout</a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="glass-card stat-card p-4 h-100">
+            <p class="text-muted mb-2">Total workouts</p>
+            <h2 class="display-6 fw-bold mb-0">{{ total_workouts }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass-card stat-card p-4 h-100">
+            <p class="text-muted mb-2">Calories burned</p>
+            <h2 class="display-6 fw-bold mb-0">{{ total_calories }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass-card stat-card p-4 h-100">
+            <p class="text-muted mb-2">Minutes trained</p>
+            <h2 class="display-6 fw-bold mb-0">{{ total_duration }}</h2>
+        </div>
+    </div>
+</section>
+
+<section class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="glass-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h3 class="h4 fw-bold mb-1">Workout history</h3>
+                    <p class="text-muted mb-0">Review, edit, or remove your logged sessions.</p>
+                </div>
+                <form method="get" class="d-flex gap-2">
+                    <input type="date" name="date" value="{{ selected_date }}" class="form-control">
+                    <button class="btn btn-outline-dark" type="submit">Filter</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'dashboard' %}">Clear</a>
+                </form>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Exercise</th>
+                            <th>Duration</th>
+                            <th>Calories</th>
+                            <th>Date</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for workout in workouts %}
+                            <tr>
+                                <td class="fw-semibold">{{ workout.exercise }}</td>
+                                <td>{{ workout.duration }} min</td>
+                                <td>{{ workout.calories }}</td>
+                                <td>{{ workout.date }}</td>
+                                <td class="text-end">
+                                    <a href="{% url 'edit_workout' workout.pk %}" class="btn btn-sm btn-outline-dark">Edit</a>
+                                    <a href="{% url 'delete_workout' workout.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">No workouts logged yet. Add your first one to get started.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="glass-card p-4 mb-4">
+            <h3 class="h4 fw-bold mb-3">Weekly calories</h3>
+            <canvas id="calorieChart" height="220"></canvas>
+        </div>
+        <div class="glass-card p-4">
+            <h3 class="h4 fw-bold mb-3">BMI calculator</h3>
+            <div class="mb-3">
+                <label class="form-label">Height (cm)</label>
+                <input type="number" id="heightInput" class="form-control" min="1" placeholder="170">
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Weight (kg)</label>
+                <input type="number" id="weightInput" class="form-control" min="1" placeholder="65">
+            </div>
+            <button class="btn btn-dark w-100" type="button" id="bmiButton">Calculate BMI</button>
+            <p class="mt-3 mb-0 text-muted" id="bmiResult">Enter your height and weight to calculate BMI.</p>
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="glass-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h3 class="h4 fw-bold mb-1">Recent workouts</h3>
+                <p class="text-muted mb-0">A quick snapshot of your latest activity.</p>
+            </div>
+        </div>
+        <div class="row g-3">
+            {% for workout in recent_workouts %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="border rounded-4 p-3 h-100">
+                        <p class="text-muted mb-1">{{ workout.date }}</p>
+                        <h4 class="h5 fw-semibold">{{ workout.exercise }}</h4>
+                        <p class="mb-1">{{ workout.duration }} minutes</p>
+                        <p class="mb-0">{{ workout.calories }} calories</p>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="text-muted mb-0">Recent workouts will appear here after you add a session.</p>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_values|json_script:"chart-values" }}
+<script>
+    const labels = JSON.parse(document.getElementById("chart-labels").textContent);
+    const values = JSON.parse(document.getElementById("chart-values").textContent);
+    const chartCanvas = document.getElementById("calorieChart");
+    if (chartCanvas) {
+        new Chart(chartCanvas, {
+            type: "line",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Calories",
+                    data: values,
+                    tension: 0.35,
+                    borderColor: "#1b8f6b",
+                    backgroundColor: "rgba(27, 143, 107, 0.18)",
+                    fill: true
+                }]
+            },
+            options: {
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    const bmiButton = document.getElementById("bmiButton");
+    const bmiResult = document.getElementById("bmiResult");
+    bmiButton?.addEventListener("click", () => {
+        const height = parseFloat(document.getElementById("heightInput").value);
+        const weight = parseFloat(document.getElementById("weightInput").value);
+
+        if (!height || !weight) {
+            bmiResult.textContent = "Please enter both height and weight.";
+            return;
+        }
+
+        const bmi = weight / ((height / 100) ** 2);
+        bmiResult.textContent = `Your BMI is ${bmi.toFixed(1)}.`;
+    });
+</script>
+{% endblock %}
